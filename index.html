@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>วงล้อสุ่มปาร์ตี้</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        body { display: flex; flex-direction: column; align-items: center; padding: 20px; font-family: sans-serif; background: #f0f0f0; margin: 0; }
+        .wheel-container { position: relative; width: 90vw; max-width: 350px; margin-top: 50px; }
+        .pointer { position: absolute; top: -30px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 20px solid transparent; border-right: 20px solid transparent; border-top: 35px solid #ff4757; z-index: 10; }
+        #wheel { width: 100%; aspect-ratio: 1/1; transition: transform 5s cubic-bezier(0.17, 0.67, 0.12, 0.99); }
+        
+        #resultModal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); justify-content: center; align-items: center; z-index: 100; }
+        .modal-content { background: white; padding: 25px; border-radius: 20px; text-align: center; width: 85%; max-width: 300px; position: relative; box-shadow: 0 5px 15px rgba(0,0,0,0.3); }
+        .close-btn { position: absolute; top: 10px; right: 15px; font-size: 28px; cursor: pointer; color: #aaa; }
+        .controls { margin-top: 40px; display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 300px; }
+        input { padding: 12px; border-radius: 8px; border: 1px solid #ccc; font-size: 16px; }
+        .btn { padding: 12px; border: none; border-radius: 8px; cursor: pointer; font-size: 16px; color: white; }
+    </style>
+</head>
+<body>
+
+    <div class="wheel-container">
+        <div class="pointer"></div>
+        <svg id="wheel" viewBox="0 0 100 100"></svg>
+    </div>
+
+    <div id="resultModal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal()">&times;</span>
+            <p>ผลลัพธ์คือ:</p>
+            <h1 id="resultText" style="color: #ff4757; margin: 10px 0;"></h1>
+            <button class="btn" style="background: #2ed573; width: 100%;" onclick="closeModal()">ตกลง</button>
+        </div>
+    </div>
+
+    <div class="controls">
+        <input type="text" id="itemInput" placeholder="พิมพ์ชื่อรายการ...">
+        <button class="btn" style="background: #4b7bec;" onclick="addItem()">เพิ่มรายการ</button>
+        <button class="btn" style="background: #ff4757; font-weight: bold;" onclick="spin()">หมุนปาร์ตี้!</button>
+        <button class="btn" style="background: #a4b0be;" onclick="resetItems()">ล้างวงล้อ</button>
+    </div>
+
+    <script>
+        let items = ["กินข้าว", "นอน", "เที่ยว"];
+        const wheel = document.getElementById('wheel');
+        const modal = document.getElementById('resultModal');
+
+        function drawWheel() {
+            wheel.innerHTML = '';
+            const slice = 360 / items.length;
+            items.forEach((item, i) => {
+                const angle = i * slice;
+                const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+                const x1 = 50 + 50 * Math.cos(Math.PI * angle / 180);
+                const y1 = 50 + 50 * Math.sin(Math.PI * angle / 180);
+                const x2 = 50 + 50 * Math.cos(Math.PI * (angle + slice) / 180);
+                const y2 = 50 + 50 * Math.sin(Math.PI * (angle + slice) / 180);
+                path.setAttribute("d", `M50,50 L${x1},${y1} A50,50 0 0,1 ${x2},${y2} Z`);
+                path.setAttribute("fill", `hsl(${i * (360/items.length)}, 70%, 60%)`);
+                wheel.appendChild(path);
+
+                const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+                text.textContent = item;
+                const midAngle = (angle + slice / 2) * Math.PI / 180;
+                const textX = 50 + 30 * Math.cos(midAngle);
+                const textY = 50 + 30 * Math.sin(midAngle);
+                text.setAttribute("x", textX);
+                text.setAttribute("y", textY);
+                text.setAttribute("text-anchor", "middle");
+                text.setAttribute("alignment-baseline", "middle");
+                text.setAttribute("font-size", "5");
+                text.setAttribute("fill", "white");
+                text.setAttribute("transform", `rotate(${angle + slice / 2 + 90}, ${textX}, ${textY})`);
+                wheel.appendChild(text);
+            });
+        }
+
+        function addItem() {
+            const input = document.getElementById('itemInput');
+            if (input.value) { items.push(input.value); drawWheel(); input.value = ''; }
+        }
+
+        function resetItems() { items = []; drawWheel(); }
+        function closeModal() { modal.style.display = 'none'; }
+
+        let rotation = 0;
+        function spin() {
+            if (items.length === 0) return alert("เพิ่มรายการก่อนครับ!");
+            rotation += 3600 + Math.floor(Math.random() * 360);
+            wheel.style.transform = `rotate(${rotation}deg)`;
+// เปลี่ยนส่วนการคำนวณ index ในฟังก์ชัน spin เป็นแบบนี้ครับ:
+setTimeout(() => {
+    confetti({ particleCount: 150, origin: { x: 0.1, y: 0.6 } });
+    confetti({ particleCount: 150, origin: { x: 0.9, y: 0.6 } });
+
+    // 1. หาองศาที่แท้จริงหลังจากหมุนเสร็จ (เอาแค่เศษ 0-359)
+    const normalizedRotation = rotation % 360;
+    
+    // 2. ปรับ Offset: 
+    // ถ้าลูกศรชี้ที่ 12 นาฬิกา (บนสุด) ค่า Offset มักจะอยู่ที่ 90 หรือ 270 องศา
+    // ลองปรับเลข 270 ตรงนี้ ถ้ายังไม่ตรง ให้ลองเปลี่ยนเป็น 90 หรือ 0 ครับ
+    const offset = 270; 
+    const sliceAngle = 360 / items.length;
+    
+    // 3. คำนวณ Index โดยใช้ Offset ช่วยปรับตำแหน่ง
+    const index = Math.floor(((offset - normalizedRotation) % 360 + 360) % 360 / sliceAngle);
+
+    document.getElementById('resultText').innerText = items[index];
+    document.getElementById('resultModal').style.display = 'flex';
+}, 5000);
+        }
+        drawWheel();
+    </script>
+</body>
+</html>
+
